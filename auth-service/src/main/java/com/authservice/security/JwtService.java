@@ -9,10 +9,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 
-import javax.crypto.SecretKey;
-import javax.crypto.spec.SecretKeySpec;
 import java.time.Instant;
-import java.util.Base64;
 
 @Service
 public class JwtService {
@@ -27,15 +24,6 @@ public class JwtService {
 
     public JwtService(JwtEncoder jwtEncoder){
         this.jwtEncoder = jwtEncoder;
-    }
-
-    private SecretKey getSigningKey(){
-        //Base64 Secret Decode
-        //Decoded bytes se SecretKeySpec object banao
-        //HmacSHA256 algorithm use karo
-
-        byte[] keyBytes = Base64.getDecoder().decode(secret);
-        return new SecretKeySpec(keyBytes,"HmacSHA256");
     }
 
     public String generateToken(Long userId, String email){
@@ -53,7 +41,14 @@ public class JwtService {
                 .build();
 
         // Jwt Encode aur Sign karna
+        String token = jwtEncoder.encode(
+                JwtEncoderParameters.from(
+                        JwsHeader.with(MacAlgorithm.HS256).build(),
+                        claims
+                )
+        ).getTokenValue();
 
         // Token return karna
+        return token;
     }
 }

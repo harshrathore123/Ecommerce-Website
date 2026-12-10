@@ -13,4 +13,8 @@ public class LoginResponse {
     private Long id;
     private Long userId;
     private String email;
+    private String token;
+    // This token is used for long live and for 7 days expiration
+    // It is used for new access generate token
+    private String refreshToken;
 }

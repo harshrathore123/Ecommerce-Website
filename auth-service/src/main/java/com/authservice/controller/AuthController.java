@@ -1,12 +1,11 @@
     package com.authservice.controller;
 
-    import com.authservice.dto.LoginRequest;
-    import com.authservice.dto.LoginResponse;
-    import com.authservice.dto.RegisterRequest;
-    import com.authservice.dto.UserResponse;
+    import com.authservice.dto.*;
     import com.authservice.entity.AuthUser;
     import com.authservice.service.AuthService;
+    import com.authservice.service.PasswordResetOtpService;
     import jakarta.validation.Valid;
+    import lombok.RequiredArgsConstructor;
     import org.springframework.http.HttpStatus;
     import org.springframework.http.ResponseEntity;
     import org.springframework.validation.BindingResult;
@@ -16,14 +15,12 @@
     import org.springframework.web.bind.annotation.RestController;
 
     @RestController
+    @RequiredArgsConstructor
     @RequestMapping("/api/auth")
     public class AuthController {
 
         private final AuthService authService;
-
-        public AuthController(AuthService authService) {
-            this.authService = authService;
-        }
+        private final PasswordResetOtpService passwordResetOtpService;
 
         @PostMapping("/register")
         public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest registerRequest, BindingResult result){
@@ -48,4 +45,32 @@
             LoginResponse user = authService.loginUser(loginRequest);
             return ResponseEntity.status(HttpStatus.OK).body(user);
         }
+
+        @PostMapping("/refresh")
+        public ResponseEntity<RefreshResponse> refreshToken(
+                @RequestBody RefreshRequest refreshRequest
+        ){
+            return ResponseEntity.ok(
+                    authService.refreshAccessToken(refreshRequest)
+            );
+        }
+
+        @PostMapping("/logout")
+        public ResponseEntity<String> logout(
+                @RequestBody LogoutRequest request
+        ){
+            authService.logout(request);
+            return ResponseEntity.ok("Logout Successfully");
+        }
+
+        @PostMapping("/forgot-password")
+        public ResponseEntity<?> forgotPassword(
+                @Valid @RequestBody ForgotPasswordRequest request
+        ){
+            passwordResetOtpService.createAndSaveOtp(request.getEmail());
+            return ResponseEntity.ok(
+                    "If the email is registered, the password reset request will be processed."
+            );
+        }
+
     }
