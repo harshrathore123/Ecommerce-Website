@@ -99,3 +99,16 @@ show tables;
 
 select * from users;
 select id,email,password,name from users where name = "Harsh Rathore";
+
+USE ecommerce_auth_db;
+
+SELECT id, token_hash, expiry_date, revoked
+FROM refresh_tokens;
+
+UPDATE refresh_tokens
+SET expiry_date = NOW() - INTERVAL 1 DAY
+WHERE id = '0qcgNI8kQdhj_HBERqzg4rayV9tS7GzuAuOACxtqzCME0lutskTJXP6oIT9wvZQIjk9PljqAQjeWfh_hHFs-Gg';
+
+UPDATE refresh_tokens
+SET expiry_date = NOW() - INTERVAL 1 DAY
+WHERE token_hash = '';
