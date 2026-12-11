@@ -1,7 +1,6 @@
     package com.authservice.controller;
 
     import com.authservice.dto.*;
-    import com.authservice.entity.AuthUser;
     import com.authservice.service.AuthService;
     import com.authservice.service.PasswordResetOtpService;
     import jakarta.validation.Valid;
