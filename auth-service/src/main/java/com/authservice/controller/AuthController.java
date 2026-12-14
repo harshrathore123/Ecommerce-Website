@@ -1,9 +1,7 @@
     package com.authservice.controller;
 
     import com.authservice.dto.*;
-    import com.authservice.entity.AuthUser;
     import com.authservice.service.AuthService;
-    import com.authservice.service.PasswordResetOtpService;
     import jakarta.validation.Valid;
     import lombok.RequiredArgsConstructor;
     import org.springframework.http.HttpStatus;
@@ -20,7 +18,6 @@
     public class AuthController {
 
         private final AuthService authService;
-        private final PasswordResetOtpService passwordResetOtpService;
 
         @PostMapping("/register")
         public ResponseEntity<?> registerUser(@Valid @RequestBody RegisterRequest registerRequest, BindingResult result){
@@ -67,7 +64,8 @@
         public ResponseEntity<?> forgotPassword(
                 @Valid @RequestBody ForgotPasswordRequest request
         ){
-            passwordResetOtpService.createAndSaveOtp(request.getEmail());
+            System.out.println("FORGOT PASSWORD API HIT");
+            authService.forgotPassword(request);
             return ResponseEntity.ok(
                     "If the email is registered, the password reset request will be processed."
             );

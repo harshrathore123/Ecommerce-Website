@@ -1,5 +1,6 @@
 package com.authservice.service;
 
+import com.authservice.client.EmailClient;
 import com.authservice.client.UserServiceClient;
 import com.authservice.dto.*;
 import com.authservice.entity.AuthUser;
@@ -8,11 +9,13 @@ import com.authservice.exception.EmailAlreadyExistsException;
 import com.authservice.exception.InvalidCredentialsException;
 import com.authservice.repository.AuthUserRepository;
 import com.authservice.security.JwtService;
+import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class AuthService {
 
     private final UserServiceClient userServiceClient;
@@ -20,14 +23,8 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
-
-    public AuthService(UserServiceClient userServiceClient, AuthUserRepository authUserRepository, PasswordEncoder passwordEncoder, JwtService jwtService, RefreshTokenService refreshTokenService) {
-        this.userServiceClient = userServiceClient;
-        this.authUserRepository = authUserRepository;
-        this.passwordEncoder = passwordEncoder;
-        this.jwtService = jwtService;
-        this.refreshTokenService = refreshTokenService;
-    }
+    private final EmailClient emailClient;
+    private final PasswordResetOtpService passwordResetOtpService;
 
     public UserResponse registerUser(RegisterRequest registerRequest){
         if(authUserRepository.findByEmail(registerRequest.getEmail()).isPresent()){
@@ -114,6 +111,28 @@ public class AuthService {
 
         // Step 2: Revoke refresh token
         refreshTokenService.revokeRefreshToken(refreshToken);
+    }
+
+    @Transactional
+    public void forgotPassword(ForgotPasswordRequest request){
+        String email = request.getEmail();
+
+        boolean userExists = authUserRepository.findByEmail(email).isPresent();
+
+        if(!userExists){
+            return;
+        }
+
+        String otp = passwordResetOtpService.createAndSaveOtp(email);
+
+        EmailRequest emailRequest = new EmailRequest();
+
+        emailRequest.setTo(email);
+        emailRequest.setSubject("Password Reset Otp");
+        emailRequest.setBody("Your password reset OTP is: " + otp +
+                            "\nThis OTP is valid for 5 minutes.");
+
+        emailClient.sendMail(emailRequest);
     }
 
 }
