@@ -113,6 +113,10 @@ public class AuthService {
         refreshTokenService.revokeRefreshToken(refreshToken);
     }
 
+    public boolean verifyPasswordResetOtp(String email,String otp){
+        return passwordResetOtpService.verifyOtp(email,otp);
+    }
+
     @Transactional
     public void forgotPassword(ForgotPasswordRequest request){
         String email = request.getEmail();

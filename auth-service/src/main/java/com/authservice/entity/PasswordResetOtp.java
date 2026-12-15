@@ -32,9 +32,6 @@ public class PasswordResetOtp {
     @Column(nullable = false)
     private LocalDateTime createdAt;
 
-<<<<<<< HEAD
-=======
     @Column(nullable = false)
->>>>>>> feature/email-service
     private boolean revoked = false;
 }

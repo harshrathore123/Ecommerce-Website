@@ -3,20 +3,27 @@ package com.authservice.service;
 import com.authservice.entity.PasswordResetOtp;
 import com.authservice.repository.PasswordResetOtpRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.List;
+import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
 public class PasswordResetOtpService {
 
     private final PasswordResetOtpRepository passwordResetOtpRepository;
+
+    @Value("${app.otp.secret}")
+    private String otpSecret;
 
     private final SecureRandom random = new SecureRandom();
 
@@ -26,16 +33,36 @@ public class PasswordResetOtpService {
 
     public String hashOtp(String otp){
         try{
-            MessageDigest digest =  MessageDigest.getInstance("SHA-256");
-            byte[] hashBytes = digest.digest(otp.getBytes(StandardCharsets.UTF_8));
+            Mac mac = Mac.getInstance("HmacSHA256");
+
+            SecretKeySpec secretKey = new SecretKeySpec(
+                    otpSecret.getBytes(StandardCharsets.UTF_8),
+                    "HmacSHA256"
+            );
+
+            mac.init(secretKey);
+
+            byte[] hashBytes = mac.doFinal(
+                    otp.getBytes(StandardCharsets.UTF_8)
+            );
+
             return Base64.getEncoder().encodeToString(hashBytes);
         }
-        catch(NoSuchAlgorithmException e){
-            throw new IllegalStateException("SHA-256 algorithm not available",e);
+        catch (Exception e) {
+            throw new IllegalStateException("OTP hashing failed", e);
         }
     }
 
     public String createAndSaveOtp(String email){
+
+        List<PasswordResetOtp> oldOtps = passwordResetOtpRepository.findByEmailAndRevokedFalseAndVerifiedFalse(email);
+
+        for(PasswordResetOtp oldOtp : oldOtps){
+            oldOtp.setRevoked(true);
+        }
+
+        passwordResetOtpRepository.saveAll(oldOtps);
+
         String otp = generateOtp() ;
         String otpHash = hashOtp(otp);
 
@@ -51,5 +78,60 @@ public class PasswordResetOtpService {
 
         passwordResetOtpRepository.save(resetOtp);
         return otp;
+    }
+
+    public boolean verifyOtp(String email, String enteredOtp){
+        Optional<PasswordResetOtp> optionalOtp = passwordResetOtpRepository.findTopByEmailOrderByCreatedAtDesc(email);
+
+        if(optionalOtp.isEmpty()){
+            return false;
+        }
+
+        PasswordResetOtp otpRecord = optionalOtp.get();
+
+        if(otpRecord.isRevoked() || otpRecord.isVerified()){
+            return false;
+        }
+
+        if (enteredOtp == null || !enteredOtp.matches("\\d{6}")) {
+            return false;
+        }
+
+        //Check expiry
+        if(otpRecord.getExpiryTime().isBefore(LocalDateTime.now())){
+            otpRecord.setRevoked(true);
+            passwordResetOtpRepository.save(otpRecord);
+            return false;
+        }
+
+        //Check Maximum Attempts
+        if(otpRecord.getAttempts()>=3){
+            otpRecord.setRevoked(true);
+            passwordResetOtpRepository.save(otpRecord);
+            return false;
+        }
+
+        String enteredOtpHash = hashOtp(enteredOtp);
+
+        //Compare hashes safely
+        boolean isValid = MessageDigest.isEqual(
+                enteredOtpHash.getBytes(StandardCharsets.UTF_8),
+                otpRecord.getOtpHash().getBytes(StandardCharsets.UTF_8)
+        );
+
+        if(!isValid){
+            otpRecord.setAttempts(otpRecord.getAttempts()+1);
+
+            if(otpRecord.getAttempts()>=3){
+                otpRecord.setRevoked(true);
+            }
+
+            passwordResetOtpRepository.save(otpRecord);
+            return false;
+        }
+
+        otpRecord.setVerified(true);
+        passwordResetOtpRepository.save(otpRecord);
+        return true;
     }
 }
