@@ -4,15 +4,21 @@ import com.authservice.client.EmailClient;
 import com.authservice.client.UserServiceClient;
 import com.authservice.dto.*;
 import com.authservice.entity.AuthUser;
+import com.authservice.entity.PasswordResetOtp;
 import com.authservice.entity.RefreshToken;
 import com.authservice.exception.EmailAlreadyExistsException;
 import com.authservice.exception.InvalidCredentialsException;
 import com.authservice.repository.AuthUserRepository;
+import com.authservice.repository.PasswordResetOtpRepository;
 import com.authservice.security.JwtService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.LocalDateTime;
 
 @Service
 @RequiredArgsConstructor
@@ -25,6 +31,7 @@ public class AuthService {
     private final RefreshTokenService refreshTokenService;
     private final EmailClient emailClient;
     private final PasswordResetOtpService passwordResetOtpService;
+    private final PasswordResetOtpRepository passwordResetOtpRepository;
 
     public UserResponse registerUser(RegisterRequest registerRequest){
         if(authUserRepository.findByEmail(registerRequest.getEmail()).isPresent()){
@@ -137,6 +144,74 @@ public class AuthService {
                             "\nThis OTP is valid for 5 minutes.");
 
         emailClient.sendMail(emailRequest);
+    }
+
+    @Transactional
+    public void resetPassword(ResetPasswordRequest request){
+        //Step 1: Check Password Confirmation
+        if(!request.getNewPassword().equals(request.getConfirmPassword())){
+            throw new IllegalArgumentException(
+                    "New Password and confirm password do not match"
+            );
+        }
+
+        //Step 2: Check User Exists
+        AuthUser authUser = this.authUserRepository.findByEmail(request.getEmail())
+                .orElseThrow(()->
+                        new IllegalArgumentException(
+                                "User not found"
+                        ));
+
+        //Step 3: Otp Verification
+        PasswordResetOtp otpRecord = passwordResetOtpRepository.findTopByEmailOrderByCreatedAtDesc(
+                request.getEmail()
+        )
+                .orElseThrow(()-> new IllegalArgumentException(
+                        "Otp record not found"
+                ));
+
+        //Step 4: Check OTP Verified
+        if(!otpRecord.isVerified()){
+            throw new IllegalArgumentException(
+                    "Otp is not verified"
+            );
+        }
+
+        //Step 5: Check Otp revoked
+        if(otpRecord.isRevoked()){
+            throw new IllegalArgumentException(
+                    "Otp has been revoked"
+            );
+        }
+
+        //Step 6: Check Otp expiry
+        if(otpRecord.getExpiryTime().isBefore(LocalDateTime.now())){
+            throw new IllegalArgumentException(
+                    "Otp has expired"
+            );
+        }
+
+        //Step 7: Verify Request OTP
+        String requestOtpHash = passwordResetOtpService.hashOtp(request.getOtp());
+
+        if(!MessageDigest.isEqual(
+                requestOtpHash.getBytes(StandardCharsets.UTF_8),
+                otpRecord.getOtpHash().getBytes(StandardCharsets.UTF_8)
+        )){
+            throw new IllegalArgumentException(
+                    "Invalid Otp"
+            );
+        }
+
+        String encodePassword = passwordEncoder.encode(request.getNewPassword());
+        authUser.setPassword(encodePassword);
+
+        //Step 9: Save updated password
+        authUserRepository.save(authUser);
+
+        //Step 10: Revoke used OTP
+        otpRecord.setRevoked(true);
+        passwordResetOtpRepository.save(otpRecord);
     }
 
 }

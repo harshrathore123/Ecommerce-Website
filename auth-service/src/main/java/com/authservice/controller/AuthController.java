@@ -85,4 +85,19 @@
             );
         }
 
+        @PostMapping("/reset-password")
+        public ResponseEntity<?> resetPasssword(@Valid @RequestBody ResetPasswordRequest request){
+            try{
+                authService.resetPassword(request);
+                return ResponseEntity.ok(
+                        "Password reset successfully!"
+                );
+            }
+            catch(IllegalArgumentException e){
+                return ResponseEntity.badRequest().body(
+                        e.getMessage()
+                );
+            }
+        }
+
     }
