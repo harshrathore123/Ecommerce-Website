@@ -1,5 +1,0 @@
-com/emailservice/EmailServiceApplication.class
-com/emailservice/dto/EmailRequest.class
-com/emailservice/service/EmailService.class
-com/emailservice/exception/GlobalExceptionHandler.class
-com/emailservice/controller/EmailController.class
