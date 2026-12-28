@@ -16,11 +16,15 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
 
+import com.authservice.client.EmailClient;
+import com.authservice.dto.EmailRequest;
+
 @Service
 @RequiredArgsConstructor
 public class PasswordResetOtpService {
 
     private final PasswordResetOtpRepository passwordResetOtpRepository;
+    private final EmailClient emailClient;
 
     @Value("${app.otp.secret}")
     private String otpSecret;
@@ -77,6 +81,17 @@ public class PasswordResetOtpService {
         resetOtp.setCreatedAt(now);
 
         passwordResetOtpRepository.save(resetOtp);
+        EmailRequest emailRequest = new EmailRequest();
+        emailRequest.setTo(email);
+        emailRequest.setSubject("Password Reset OTP");
+
+        emailRequest.setBody(
+                "Your password reset OTP is: " + otp +
+                        "\n\nThis OTP is valid for 5 minutes." +
+                        "\nPlease do not share this OTP with anyone."
+        );
+
+        emailClient.sendMail(emailRequest);
         return otp;
     }
 
