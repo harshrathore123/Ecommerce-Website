@@ -2,33 +2,26 @@ package com.orderservice.service;
 
 import com.orderservice.client.ProductClient;
 import com.orderservice.client.UserClient;
-import com.orderservice.dto.OrderRequest;
-import com.orderservice.dto.OrderResponse;
-import com.orderservice.dto.ProductResponse;
-import com.orderservice.dto.UserResponse;
+import com.orderservice.dto.*;
 import com.orderservice.entity.Customer;
 import com.orderservice.entity.Order;
 import com.orderservice.exception.OrderNotFoundException;
 import com.orderservice.repository.CustomerRepository;
 import com.orderservice.repository.OrderRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class OrderService {
 
-    public final OrderRepository orderRepository;
-    public final CustomerRepository customerRepository;
-    public final UserClient userClient;
-    public final ProductClient productClient;
-
-    public OrderService(CustomerRepository customerRepository, OrderRepository orderRepository, UserClient userClient, ProductClient productClient){
-        this.orderRepository = orderRepository;
-        this.customerRepository = customerRepository;
-        this.userClient = userClient;
-        this.productClient = productClient;
-    }
+    private final OrderRepository orderRepository;
+    private final CustomerRepository customerRepository;
+    private final UserClient userClient;
+    private final ProductClient productClient;
+    private final OrderEventProducer orderEventProducer;
 
     private OrderResponse mapToResponse(Order order){
         OrderResponse orderResponse = new OrderResponse();
@@ -66,6 +59,16 @@ public class OrderService {
         order.setTotalPrice(orderRequest.getTotalPrice());
 
         Order savedOrder = this.orderRepository.save(order);
+        OrderCreatedEvent event = new OrderCreatedEvent(
+                savedOrder.getId(),
+                savedOrder.getUserId(),
+                user.getEmail(),
+                savedOrder.getProductId(),
+                savedOrder.getQuantity(),
+                savedOrder.getTotalPrice(),
+                savedOrder.getStatus().name()
+        );
+        orderEventProducer.publishOrderCreatedEvent(event);
         return mapToResponse(savedOrder);
 
     }

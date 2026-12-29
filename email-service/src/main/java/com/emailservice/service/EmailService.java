@@ -1,3 +1,4 @@
+
 package com.emailservice.service;
 
 import com.emailservice.dto.EmailRequest;
@@ -12,7 +13,8 @@ public class EmailService {
 
     private final JavaMailSender javaMailSender;
 
-    public void sendEmail(EmailRequest request){
+    public void sendEmail(EmailRequest request) {
+
         SimpleMailMessage message = new SimpleMailMessage();
 
         message.setTo(request.getTo());

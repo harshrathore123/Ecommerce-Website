@@ -1,3 +1,4 @@
+
 package com.emailservice.dto;
 
 import jakarta.validation.constraints.Email;

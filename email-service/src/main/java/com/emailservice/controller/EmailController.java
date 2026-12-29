@@ -1,3 +1,4 @@
+
 package com.emailservice.controller;
 
 import com.emailservice.dto.EmailRequest;
@@ -18,8 +19,11 @@ public class EmailController {
     private final EmailService emailService;
 
     @PostMapping("/send")
-    public ResponseEntity<String> sendEmail(@Valid @RequestBody EmailRequest emailRequest){
+    public ResponseEntity<String> sendEmail(
+            @Valid @RequestBody EmailRequest emailRequest) {
+
         emailService.sendEmail(emailRequest);
+
         return ResponseEntity.ok("Email sent successfully!");
     }
 }

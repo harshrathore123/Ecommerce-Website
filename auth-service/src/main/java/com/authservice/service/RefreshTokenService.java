@@ -13,6 +13,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 
 @Service
@@ -96,6 +97,15 @@ public class RefreshTokenService {
     public void revokeRefreshToken(RefreshToken refreshToken){
         refreshToken.setRevoked(true);
         refreshTokenRepository.save(refreshToken);
+    }
+
+    public void revokeAllRefreshTokens(AuthUser authUser){
+        List<RefreshToken> refreshToken = refreshTokenRepository.findByAuthUserAndRevokedFalse(authUser);
+        for(RefreshToken refresh: refreshToken){
+            refresh.setRevoked(true);
+        }
+
+        refreshTokenRepository.saveAll(refreshToken);
     }
 
 }
